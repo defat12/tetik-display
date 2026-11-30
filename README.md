@@ -273,6 +273,14 @@ Contributions are welcome. If you find a bug or have an idea, please open an **I
 
 ---
 
+## Yasal not / Disclaimer
+
+Bu proje Apple Inc. ile bağlantılı değildir ve Apple tarafından onaylanmamıştır. iPad, Mac, macOS, iPadOS, Apple Pencil ve Sidecar, Apple Inc.'in ticari markalarıdır. Duet Display, Duet Inc.'in ticari markasıdır.
+
+This project is not affiliated with or endorsed by Apple Inc. iPad, Mac, macOS, iPadOS, Apple Pencil and Sidecar are trademarks of Apple Inc. Duet Display is a trademark of Duet, Inc.
+
+---
+
 ## Lisans / License
 
 [MIT](LICENSE). Dilediğin gibi kullanabilir, değiştirebilir ve paylaşabilirsin. / Free to use, modify and share.
