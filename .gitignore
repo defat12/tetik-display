@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Xcode — kişisel ayarlar ve derleme çıktıları
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
