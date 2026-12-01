@@ -30,10 +30,9 @@
 
 | | **Tetik Display** | Duet Display | Sidecar |
 |---|:---:|:---:|:---:|
-| Ücretsiz · Free | ✅ | ❌ (abonelik · subscription) | ✅ |
+| Ücretsiz · Free | ✅ | ❌ (ücretli · paid) | ✅ |
 | Açık kaynak · Open source | ✅ | ❌ | ❌ |
 | USB-C kablo · Wired | ✅ | ✅ | ✅ |
-| Eski / desteklenmeyen modeller · Older or unsupported models | ✅ | ✅ | ❌ |
 | Aynı Apple ID gerekmez · No shared Apple ID needed | ✅ | ✅ | ❌ |
 | Apple Pencil baskı · pressure | ✅ | ✅ | ✅ |
 
