@@ -1,0 +1,14 @@
+name: 💡 Öneri · Feature request
+description: Yeni bir özellik öner · Suggest an idea
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Fikrin ne? · What's your idea?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Neden işe yarar? · Why would it help?

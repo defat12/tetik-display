@@ -26,6 +26,17 @@
 - ✏️ **Apple Pencil**: baskı + eğim · pressure + tilt
 - 🔌 **Tak, çalışsın** · Plug in and it just works, no Wi-Fi needed
 
+## 🆚 Karşılaştırma · Comparison
+
+| | **Tetik Display** | Duet Display | Sidecar |
+|---|:---:|:---:|:---:|
+| Ücretsiz · Free | ✅ | ❌ (abonelik · subscription) | ✅ |
+| Açık kaynak · Open source | ✅ | ❌ | ❌ |
+| USB-C kablo · Wired | ✅ | ✅ | ✅ |
+| Eski / desteklenmeyen modeller · Older or unsupported models | ✅ | ✅ | ❌ |
+| Aynı Apple ID gerekmez · No shared Apple ID needed | ✅ | ✅ | ❌ |
+| Apple Pencil baskı · pressure | ✅ | ✅ | ✅ |
+
 ## 🚀 Kurulum · Setup
 
 > Gerekenler / Requirements: Mac (Apple Silicon, macOS 27+), Xcode 27.2+, iPad (iPadOS 17+), veri destekli USB-C kablo / data USB-C cable
