@@ -38,20 +38,40 @@
 
 ## 🚀 Kurulum · Setup
 
-> Gerekenler / Requirements: Mac (Apple Silicon, macOS 27+), Xcode 27.2+, iPad (iPadOS 17+), veri destekli USB-C kablo / data USB-C cable
+> Gerekenler / Requirements: Mac (Apple Silicon, macOS 27+), iPad (iPadOS 17+), veri destekli USB-C kablo / data USB-C cable
 
-1. **İndir** · Download: **Code → Download ZIP**
-2. **Mac:** `TetikDisplay.xcodeproj` aç / open → **Signing & Capabilities → Team** = Apple ID'n / your Apple ID → **▶️ Run**
+### ⚡ Hızlı kurulum (Xcode gerekmez) · Quick install (no Xcode)
+
+**Mac**
+1. [Releases](https://github.com/defat12/tetik-display/releases/latest) sayfasından `TetikDisplay-macOS.zip` indir, aç, `TetikDisplay`'i **Uygulamalar / Applications**'a sürükle
+2. İlk açılışta macOS uyarı verir (uygulama Apple tarafından imzalı değil) · macOS will warn on first launch (app isn't notarized):
+   *Sistem Ayarları / System Settings → Gizlilik ve Güvenlik / Privacy & Security → yine de aç / Open Anyway*
+   <br>ya da Terminal / or Terminal: `xattr -dr com.apple.quarantine /Applications/TetikDisplay.app`
 3. **İzinler** · Permissions: *Ekran Kaydı / Screen Recording* + *Erişilebilirlik / Accessibility*
-4. **iPad:** *Geliştirici Modu / Developer Mode* aç → `TetikDisplayPad/TetikDisplayPad.xcodeproj` → Team seç → iPad'ini seç / pick your iPad → **▶️ Run**
-5. iPad'de **Tetik Display**'i aç, kabloyu tak 🎉 · Open the app on the iPad and plug in
+
+**iPad**
+1. Aynı sayfadan `TetikDisplayPad.ipa` indir · Download `TetikDisplayPad.ipa`
+2. [Sideloadly](https://sideloadly.io) veya [AltStore](https://altstore.io) ile kendi Apple ID'nle iPad'e yükle · Install with your own Apple ID
+3. iPad'de *Ayarlar → Genel → VPN ve Aygıt Yönetimi* → geliştiriciye güven / trust the developer; *Geliştirici Modu / Developer Mode* açık olmalı
+4. Uygulamayı aç, kabloyu tak 🎉 · Open the app and plug in
+
+> ⚠️ Her yeni sürümde Mac izinlerini (Ekran Kaydı, Erişilebilirlik) yeniden vermen gerekebilir · You may need to re-grant permissions after each update.
+
+<details>
+<summary><b>🛠 Kaynaktan derle (Xcode 27.2+) · Build from source</b></summary>
+
+1. **Code → Download ZIP**
+2. **Mac:** `TetikDisplay.xcodeproj` aç / open → **Signing & Capabilities → Team** = Apple ID'n / your Apple ID → **▶️ Run**
+3. **iPad:** *Geliştirici Modu / Developer Mode* aç → `TetikDisplayPad/TetikDisplayPad.xcodeproj` → Team seç → iPad'ini seç / pick your iPad → **▶️ Run**
+4. İzinleri ver, iPad'de uygulamayı aç, kabloyu tak 🎉 · Grant permissions, open the app on the iPad, plug in
+5. **Kalıcı kurulum** · Permanent install: *Product → Show Build Folder in Finder → Products/Debug* → `TetikDisplay`'i **Uygulamalar / Applications**'a kopyala
+</details>
 
 <details>
 <summary><b>💡 İpuçları · Tips</b></summary>
 
 - **Ana ekran yap** · Make it the main display: menü çubuğu simgesi → *iPad'i ana ekran yap*
 - **Otomatik açılsın** · Auto-open on plug-in: *Kestirmeler / Shortcuts → Otomasyon / Automation → Şarj Aleti / Charger → Uygulamayı Aç / Open App*
-- **Kalıcı kurulum** · Permanent install: *Product → Show Build Folder in Finder → Products/Debug* → `TetikDisplay`'i **Uygulamalar / Applications**'a kopyala
 </details>
 
 <details>
