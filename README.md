@@ -24,6 +24,7 @@
 - 🖥️ **İkinci ekran / ayna** · Extended or mirrored display
 - 👆 **Dokunmatik** · Touch: tap, hold, drag, two-finger scroll
 - ✏️ **Apple Pencil**: baskı + eğim · pressure + tilt
+- ⌨️ **Klavye**: iPad'e bağlı klavye Mac'e yazar · Keyboard attached to the iPad types on the Mac
 - 🔌 **Tak, çalışsın** · Plug in and it just works, no Wi-Fi needed
 
 ## 🆚 Karşılaştırma · Comparison
@@ -77,6 +78,7 @@ Mac ve iPad'in paylaştığı paket biçimi `TetikProtocol/` yerel Swift paketin
 ## ⚠️ Bilinmesi gerekenler · Good to know
 
 - Ücretsiz Apple ID'de iPad uygulaması **7 günde bir** yeniden yüklenmeli · With a free Apple ID, reinstall the iPad app every 7 days
+- ⌘Tab, ⌘Boşluk, ⌘H ve 🌐 tuşunu iPadOS kendisi alır, Mac'e gitmez · iPadOS keeps ⌘Tab, ⌘Space, ⌘H and the 🌐 key for itself
 - Sanal ekran için Apple'ın belgelenmemiş API'si kullanılır, App Store'da yok · Uses an undocumented Apple API, so it's not on the App Store
 
 <sub>Görseller temsilidir · Images are illustrations. Bu proje Apple Inc. ile bağlantılı değildir; iPad, Mac, Apple Pencil ve Sidecar Apple Inc.'in ticari markalarıdır. · Not affiliated with Apple Inc.; iPad, Mac, Apple Pencil and Sidecar are trademarks of Apple Inc.</sub>

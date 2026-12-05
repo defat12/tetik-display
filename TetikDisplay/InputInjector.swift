@@ -22,6 +22,9 @@ nonisolated final class InputInjector: @unchecked Sendable {
     private var penInProximity = false
     private var scrollRemainder = CGPoint.zero
 
+    /// iPad klavyesinde basılı değiştirici tuşlar (KeyInjector verir); ⌘-tık, ⇧-tık için.
+    var modifierFlags: (@Sendable () -> CGEventFlags)?
+
     /// Erişilebilirlik izni var mı? `prompt` true ise yoksa sistem iznini ister.
     static func hasPermission(prompt: Bool) -> Bool {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
@@ -116,6 +119,9 @@ nonisolated final class InputInjector: @unchecked Sendable {
         guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
                                   mouseCursorPosition: point, mouseButton: button) else { return }
         event.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
+        if let modifiers = modifierFlags?(), !modifiers.isEmpty {
+            event.flags = event.flags.union(modifiers)
+        }
 
         if let pen {
             // Çizim tableti noktası: baskı + eğim.

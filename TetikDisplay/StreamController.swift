@@ -11,6 +11,7 @@
 import Foundation
 import Observation
 import CoreGraphics
+import AppKit
 import ServiceManagement
 
 enum DisplayMode: String, CaseIterable, Identifiable {
@@ -62,6 +63,7 @@ final class StreamController {
     @ObservationIgnored private let encoder = VideoEncoder()
     @ObservationIgnored private let link = DeviceLink()
     @ObservationIgnored private let injector = InputInjector()
+    @ObservationIgnored private let keyInjector = KeyInjector()
     @ObservationIgnored private var statsTimer: Timer?
     @ObservationIgnored private var virtualDisplay: VirtualDisplay?
     @ObservationIgnored private var previousMainDisplay: CGDirectDisplayID?
@@ -102,9 +104,15 @@ final class StreamController {
         let encoder = self.encoder
         let link = self.link
         let injector = self.injector
+        let keyInjector = self.keyInjector
 
+        // ⌘-tık / ⇧-tık için iPad klavyesindeki değiştiriciler fare olaylarına da eklensin.
+        injector.modifierFlags = { keyInjector.currentModifiers }
         link.onInput = { event in
             injector.handle(event)
+        }
+        link.onKey = { event in
+            keyInjector.handle(event)
         }
 
         capturer.onFrame = { sampleBuffer in
@@ -195,6 +203,9 @@ final class StreamController {
             try encoder.configure(width: size.width, height: size.height)
             encoder.requestKeyFrame()
             injector.setTarget(displayID) // dokunuşlar bu ekrana gitsin
+            keyInjector.setActive(true,
+                                  repeatDelay: NSEvent.keyRepeatDelay,
+                                  repeatInterval: NSEvent.keyRepeatInterval)
 
             isStreaming = true
             status = mode == .extend
@@ -219,6 +230,7 @@ final class StreamController {
 
     private func teardown() async {
         injector.setTarget(nil)
+        keyInjector.setActive(false) // basılı kalan tuşları bırak
         encoder.invalidate()
         await capturer.stop()
         if virtualDisplay != nil {

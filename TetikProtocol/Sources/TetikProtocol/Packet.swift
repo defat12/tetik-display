@@ -46,6 +46,20 @@ public struct InputEvent: Equatable, Sendable {
     }
 }
 
+/// iPad'e bağlı klavyeden gelen tuş olayı.
+public struct KeyEvent: Equatable, Sendable {
+    /// Tuşun fiziksel kodu (USB HID Keyboard/Keypad usage, ör. 0x04 = A).
+    /// Karakter değil konum gönderilir; harfi Mac'teki klavye düzeni belirler.
+    public let usage: UInt16
+    /// true = basıldı, false = bırakıldı
+    public let isDown: Bool
+
+    public init(usage: UInt16, isDown: Bool) {
+        self.usage = usage
+        self.isDown = isDown
+    }
+}
+
 public enum Packet {
     /// iPad uygulamasının dinlediği port.
     public static let port: UInt16 = 7777
@@ -58,6 +72,8 @@ public enum Packet {
     public static let deviceInfo: UInt8 = 3
     /// iPad -> Mac: dokunma / kalem olayı, [1 bayt tür][5 x Float32].
     public static let input: UInt8 = 4
+    /// iPad -> Mac: klavye tuşu, [1 bayt: 1 = basıldı, 0 = bırakıldı][2 bayt HID usage].
+    public static let key: UInt8 = 5
 
     public static func make(type: UInt8, payload: Data) -> Data {
         var data = Data(capacity: payload.count + 5)
@@ -88,5 +104,20 @@ public enum Packet {
         }
         return InputEvent(kind: kind, x: float(0), y: float(1),
                           pressure: float(2), altitude: float(3), azimuth: float(4))
+    }
+
+    public static func makeKey(usage: UInt16, isDown: Bool) -> Data {
+        var payload = Data(capacity: 3)
+        payload.append(isDown ? 1 : 0)
+        var bits = usage.bigEndian
+        withUnsafeBytes(of: &bits) { payload.append(contentsOf: $0) }
+        return make(type: key, payload: payload)
+    }
+
+    public static func parseKey(_ payload: Data) -> KeyEvent? {
+        let bytes = Data(payload) // indeksler 0'dan başlasın
+        guard bytes.count >= 3 else { return nil }
+        let usage = UInt16(bytes[1]) << 8 | UInt16(bytes[2])
+        return KeyEvent(usage: usage, isDown: bytes[0] != 0)
     }
 }

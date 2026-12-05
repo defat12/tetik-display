@@ -122,6 +122,7 @@ struct VideoLayerView: UIViewRepresentable {
 ///  - basılı tut = sağ tık
 ///  - iki parmakla kaydır = scroll
 /// Apple Pencil: baskı ve eğim bilgisiyle çizim; havada gezdirme = imleç hareketi.
+/// Klavye: iPad'e bağlı klavyedeki tuşlar fiziksel kodlarıyla Mac'e gider.
 final class TouchVideoView: UIView {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
 
@@ -146,6 +147,9 @@ final class TouchVideoView: UIView {
     private var fingers = Set<UITouch>()
     private var longPressTask: Task<Void, Never>?
 
+    /// Mac'e "basıldı" gönderilmiş, henüz bırakılmamış tuşlar (HID usage).
+    private var pressedKeys = Set<UInt16>()
+
     private let dragThreshold: CGFloat = 10
     private let longPressDelay: Duration = .milliseconds(550)
 
@@ -153,15 +157,79 @@ final class TouchVideoView: UIView {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:))))
+        // Uygulama arka plana geçerse "bırakıldı" olayları gelmeyebilir; Mac'te tuş takılı kalmasın.
+        NotificationCenter.default.addObserver(self, selector: #selector(releaseAllKeys),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) kullanılmıyor")
     }
 
+    // MARK: - Klavye
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { becomeFirstResponder() } // klavye olayları bu görünüme gelsin
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        var unhandled = Set<UIPress>()
+        for press in presses {
+            guard let usage = keyUsage(press) else { unhandled.insert(press); continue }
+            pressedKeys.insert(usage)
+            onInput?(Packet.makeKey(usage: usage, isDown: true))
+        }
+        if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let unhandled = releaseKeys(presses)
+        if !unhandled.isEmpty { super.pressesEnded(unhandled, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let unhandled = releaseKeys(presses)
+        if !unhandled.isEmpty { super.pressesCancelled(unhandled, with: event) }
+    }
+
+    override func pressesChanged(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let unhandled = presses.filter { keyUsage($0) == nil }
+        if !unhandled.isEmpty { super.pressesChanged(unhandled, with: event) }
+    }
+
+    /// Bırakılan tuşları Mac'e bildirir, klavye dışı basışları geri verir.
+    private func releaseKeys(_ presses: Set<UIPress>) -> Set<UIPress> {
+        var unhandled = Set<UIPress>()
+        for press in presses {
+            guard let usage = keyUsage(press) else { unhandled.insert(press); continue }
+            if pressedKeys.remove(usage) != nil {
+                onInput?(Packet.makeKey(usage: usage, isDown: false))
+            }
+        }
+        return unhandled
+    }
+
+    @objc private func releaseAllKeys() {
+        for usage in pressedKeys {
+            onInput?(Packet.makeKey(usage: usage, isDown: false))
+        }
+        pressedKeys.removeAll()
+    }
+
+    private func keyUsage(_ press: UIPress) -> UInt16? {
+        guard let key = press.key else { return nil }
+        let raw = key.keyCode.rawValue
+        guard raw > 0, raw <= Int(UInt16.max) else { return nil }
+        return UInt16(raw)
+    }
+
     // MARK: - Dokunuşlar
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if !isFirstResponder { becomeFirstResponder() }
         for touch in touches where touch.type == .pencil {
             sendPen(.penDown, touch)
         }

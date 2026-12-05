@@ -54,4 +54,16 @@ import Testing
         unknownKind[0] = 0xFF
         #expect(Packet.parseInput(unknownKind) == nil)
     }
+
+    @Test(arguments: [(UInt16(0x04), true), (0x04, false), (0xE7, true), (0x0100, false), (0xFFFF, true)])
+    func keyRoundTrip(usage: UInt16, isDown: Bool) throws {
+        let packet = Packet.makeKey(usage: usage, isDown: isDown)
+        #expect(Array(packet.prefix(5)) == [0x00, 0x00, 0x00, 0x04, Packet.key])
+        let event = try #require(Packet.parseKey(packet.dropFirst(5)))
+        #expect(event == KeyEvent(usage: usage, isDown: isDown))
+    }
+
+    @Test func rejectsShortKey() {
+        #expect(Packet.parseKey(Data([0x01, 0x00])) == nil)
+    }
 }
