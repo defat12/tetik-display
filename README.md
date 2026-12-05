@@ -71,6 +71,7 @@
 
 `CGVirtualDisplay` (sanal monitör) → `ScreenCaptureKit` → `VideoToolbox` H.264 → `usbmuxd` (USB-C) → iPad `AVSampleBufferDisplayLayer`.
 Dokunuşlar geri `CGEvent` olarak gelir · Touches come back as `CGEvent`s.
+Mac ve iPad'in paylaştığı paket biçimi `TetikProtocol/` yerel Swift paketinde · The shared packet format lives in the local `TetikProtocol/` Swift package (`cd TetikProtocol && swift test`).
 </details>
 
 ## ⚠️ Bilinmesi gerekenler · Good to know

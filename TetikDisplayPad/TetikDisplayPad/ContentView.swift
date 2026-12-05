@@ -5,6 +5,7 @@
 
 import SwiftUI
 import AVFoundation
+import TetikProtocol
 
 struct ContentView: View {
     @State private var model = ReceiverModel()

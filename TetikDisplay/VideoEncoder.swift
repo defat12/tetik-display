@@ -8,6 +8,7 @@
 import Foundation
 import VideoToolbox
 import CoreMedia
+import TetikProtocol
 
 nonisolated enum EncoderError: LocalizedError {
     case createFailed(OSStatus)
