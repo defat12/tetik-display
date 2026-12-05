@@ -10,6 +10,7 @@
 import Foundation
 import CoreGraphics
 import ApplicationServices
+import TetikProtocol
 
 nonisolated final class InputInjector: @unchecked Sendable {
     private let lock = NSLock()

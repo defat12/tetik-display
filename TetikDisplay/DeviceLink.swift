@@ -8,6 +8,7 @@
 
 import Foundation
 import Darwin
+import TetikProtocol
 
 nonisolated final class DeviceLink: @unchecked Sendable {
     var onConnected: (@Sendable () -> Void)?

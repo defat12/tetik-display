@@ -7,6 +7,7 @@
 
 import Foundation
 import Network
+import TetikProtocol
 
 nonisolated final class StreamReceiver: @unchecked Sendable {
     var onParameterSets: (@Sendable ([Data]) -> Void)?
