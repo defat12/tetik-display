@@ -8,6 +8,7 @@
 
 import Foundation
 import Darwin
+import TetikProtocol
 
 nonisolated final class DeviceLink: @unchecked Sendable {
     var onConnected: (@Sendable () -> Void)?
@@ -17,6 +18,8 @@ nonisolated final class DeviceLink: @unchecked Sendable {
     var onDeviceInfo: (@Sendable (Int, Int) -> Void)?
     /// iPad'den gelen dokunma / kalem olayları (okuma iş parçacığında).
     var onInput: (@Sendable (InputEvent) -> Void)?
+    /// iPad'e bağlı klavyeden gelen tuş olayları (okuma iş parçacığında).
+    var onKey: (@Sendable (KeyEvent) -> Void)?
 
     private let lock = NSLock()
     private var fd: Int32 = -1
@@ -170,6 +173,8 @@ nonisolated final class DeviceLink: @unchecked Sendable {
             }
         } else if type == Packet.input, let event = Packet.parseInput(payload) {
             onInput?(event)
+        } else if type == Packet.key, let event = Packet.parseKey(payload) {
+            onKey?(event)
         }
     }
 }
