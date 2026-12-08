@@ -189,8 +189,8 @@ final class AppSettings {
         let isPhone = UIDevice.current.userInterfaceIdiom == .phone
         touchMode = TouchMode(rawValue: d.string(forKey: "touchMode") ?? "") ?? (isPhone ? .trackpad : .direct)
         sidebar = SidebarPosition(rawValue: d.string(forKey: "sidebar") ?? "") ?? .off
-        sidebarShortcuts = (d.stringArray(forKey: "sidebarShortcuts") ?? []).compactMap(Shortcut.init(rawValue:))
-        if sidebarShortcuts.isEmpty { sidebarShortcuts = Shortcut.sidebarDefaults }
+        let savedShortcuts = (d.stringArray(forKey: "sidebarShortcuts") ?? []).compactMap(Shortcut.init(rawValue:))
+        sidebarShortcuts = savedShortcuts.isEmpty ? Shortcut.sidebarDefaults : savedShortcuts
         showStats = d.bool(forKey: "showStats")
         orientation = OrientationLock(rawValue: d.string(forKey: "orientation") ?? "") ?? .automatic
         pencilDoubleTap = d.object(forKey: "pencilDoubleTap") == nil
