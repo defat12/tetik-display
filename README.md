@@ -1,17 +1,22 @@
 <p align="center">
+  <img src="docs/logo/tetik-display-icon.png" alt="Tetik Display logosu" width="128">
+</p>
+
+<p align="center">
   <img src="docs/hero.png" alt="Tetik Display" width="100%">
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-27+-black" alt="macOS 27+">
   <img src="https://img.shields.io/badge/iPadOS-17+-black" alt="iPadOS 17+">
+  <img src="https://img.shields.io/badge/iOS-17+-black" alt="iOS 17+">
   <img src="https://img.shields.io/badge/Swift-orange?logo=swift" alt="Swift">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
 </p>
 
 <p align="center">
-  <b>🇹🇷 iPad'ini USB-C kabloyla Mac'e ikinci ekran yap. Ücretsiz ve açık kaynak.</b><br>
-  🇬🇧 Turn your iPad into a wired second display for your Mac. Free and open source.
+  <b>🇹🇷 iPad'ini ya da iPhone'unu kabloyla veya Wi‑Fi ile Mac'e ikinci ekran yap. Ücretsiz ve açık kaynak.</b><br>
+  🇬🇧 Turn your iPad or iPhone into a wired or wireless second display for your Mac. Free and open source.
 </p>
 
 <p align="center">
@@ -22,10 +27,17 @@
 ## ✨ Özellikler · Features
 
 - 🖥️ **İkinci ekran / ayna** · Extended or mirrored display
-- 👆 **Dokunmatik** · Touch: tap, hold, drag, two-finger scroll
-- ✏️ **Apple Pencil**: baskı + eğim · pressure + tilt
-- ⌨️ **Klavye**: iPad'e bağlı klavye Mac'e yazar · Keyboard attached to the iPad types on the Mac
-- 🔌 **Tak, çalışsın** · Plug in and it just works, no Wi-Fi needed
+- 📱 **iPad ve iPhone** · Works on iPad and iPhone (yatay ve dikey · landscape and portrait)
+- 🔌 **Kablo ya da 📶 Wi‑Fi** · Wired (USB-C / Lightning) or wireless; kablo takılıysa kablo seçilir · cable wins when plugged in
+- 🧩 **Birden fazla cihaz** · Several iPads/iPhones at once, each a separate display
+- 🎚️ **Kalite ayarları** · Quality: Retina / daha fazla alan · more space, 30/60/120 FPS (ProMotion), H.264 / HEVC, bit hızı · bitrate
+- 🧠 **Uyarlanabilir kalite** · Adaptive bitrate when the link can't keep up
+- 📍 **Ekran konumu** · Place the display left / right / above / below
+- 👆 **Dokunmatik, trackpad, sadece kalem** · Touch, trackpad and pencil-only modes
+- ✏️ **Apple Pencil**: baskı + eğim, çift dokunma / sıkma = kısayol · pressure + tilt, double-tap / squeeze shortcuts
+- ⌨️ **Klavye + kısayol çubuğu** · Keyboard and a shortcut bar (⌘ ⌥ ⌃ ⇧, geri al · undo, kopyala · copy, Mission Control…)
+- 📊 **Bilgi rozeti** · Stats overlay: fps, Mbit/s, gecikme · latency, pil · battery on the Mac menu
+- 🔋 **Düşük güç modu** · Low Power Mode on the device drops to 30 FPS automatically
 
 ## 🆚 Karşılaştırma · Comparison
 
@@ -34,12 +46,15 @@
 | Ücretsiz · Free | ✅ | ❌ (ücretli · paid) | ✅ |
 | Açık kaynak · Open source | ✅ | ❌ | ❌ |
 | USB-C kablo · Wired | ✅ | ✅ | ✅ |
+| Wi‑Fi · Wireless | ✅ | ✅ | ✅ |
+| iPhone | ✅ | ✅ | ❌ |
+| Birden fazla cihaz · Multiple devices | ✅ | ✅ | ❌ |
 | Aynı Apple ID gerekmez · No shared Apple ID needed | ✅ | ✅ | ❌ |
 | Apple Pencil baskı · pressure | ✅ | ✅ | ✅ |
 
 ## 🚀 Kurulum · Setup
 
-> Gerekenler / Requirements: Mac (Apple Silicon, macOS 27+), iPad (iPadOS 17+), veri destekli USB-C kablo / data USB-C cable
+> Gerekenler / Requirements: Mac (Apple Silicon, macOS 27+), iPad (iPadOS 17+) ya da / or iPhone (iOS 17+), veri destekli kablo ya da aynı Wi‑Fi ağı / a data cable or the same Wi‑Fi network
 
 ### ⚡ Hızlı kurulum (Xcode gerekmez) · Quick install (no Xcode)
 
@@ -50,11 +65,12 @@
    <br>ya da Terminal / or Terminal: `xattr -dr com.apple.quarantine /Applications/TetikDisplay.app`
 3. **İzinler** · Permissions: *Ekran Kaydı / Screen Recording* + *Erişilebilirlik / Accessibility*
 
-**iPad**
+**iPad / iPhone**
 1. Aynı sayfadan `TetikDisplayPad.ipa` indir · Download `TetikDisplayPad.ipa`
 2. [Sideloadly](https://sideloadly.io) veya [AltStore](https://altstore.io) ile kendi Apple ID'nle iPad'e yükle · Install with your own Apple ID
 3. iPad'de *Ayarlar → Genel → VPN ve Aygıt Yönetimi* → geliştiriciye güven / trust the developer; *Geliştirici Modu / Developer Mode* açık olmalı
 4. Uygulamayı aç, kabloyu tak 🎉 · Open the app and plug in
+5. **Wi‑Fi için** · For Wi‑Fi: iki cihaz aynı ağda olsun, Mac'teki menüde cihazın yanındaki **Bağlan**'a bir kez bas · same network, press **Connect** once in the Mac menu
 
 > ⚠️ Her yeni sürümde Mac izinlerini (Ekran Kaydı, Erişilebilirlik) yeniden vermen gerekebilir · You may need to re-grant permissions after each update.
 
@@ -71,7 +87,10 @@
 <details>
 <summary><b>💡 İpuçları · Tips</b></summary>
 
-- **Ana ekran yap** · Make it the main display: menü çubuğu simgesi → *iPad'i ana ekran yap*
+- **Ana ekran yap** · Make it the main display: menü çubuğu simgesi → *iPad/iPhone'u ana ekran yap*
+- **Menü** · Menu on the device: **üç parmakla dokun** · three-finger tap (dokunma modu, kısayol çubuğu, Pencil, yön · touch mode, shortcut bar, Pencil, orientation)
+- **iPhone'da** · On iPhone: *Trackpad* modu en rahatı · trackpad mode is the most comfortable
+- **Çizim** · Drawing: *Sadece kalem* modu avuç içi dokunuşlarını yok sayar · pencil-only mode ignores your palm
 - **Otomatik açılsın** · Auto-open on plug-in: *Kestirmeler / Shortcuts → Otomasyon / Automation → Şarj Aleti / Charger → Uygulamayı Aç / Open App*
 </details>
 
@@ -90,7 +109,7 @@
 <details>
 <summary><b>⚙️ Nasıl çalışıyor · How it works</b></summary>
 
-`CGVirtualDisplay` (sanal monitör) → `ScreenCaptureKit` → `VideoToolbox` H.264 → `usbmuxd` (USB-C) → iPad `AVSampleBufferDisplayLayer`.
+`CGVirtualDisplay` (sanal monitör) → `ScreenCaptureKit` → `VideoToolbox` H.264/HEVC → `usbmuxd` (kablo) ya da Bonjour + TCP (Wi‑Fi) → iPad/iPhone `AVSampleBufferDisplayLayer`.
 Dokunuşlar geri `CGEvent` olarak gelir · Touches come back as `CGEvent`s.
 Mac ve iPad'in paylaştığı paket biçimi `TetikProtocol/` yerel Swift paketinde · The shared packet format lives in the local `TetikProtocol/` Swift package (`cd TetikProtocol && swift test`).
 </details>
@@ -100,7 +119,9 @@ Mac ve iPad'in paylaştığı paket biçimi `TetikProtocol/` yerel Swift paketin
 - Ücretsiz Apple ID'de iPad uygulaması **7 günde bir** yeniden yüklenmeli · With a free Apple ID, reinstall the iPad app every 7 days
 - ⌘Tab, ⌘Boşluk, ⌘H ve 🌐 tuşunu iPadOS kendisi alır, Mac'e gitmez · iPadOS keeps ⌘Tab, ⌘Space, ⌘H and the 🌐 key for itself
 - Sanal ekran için Apple'ın belgelenmemiş API'si kullanılır, App Store'da yok · Uses an undocumented Apple API, so it's not on the App Store
+- Wi‑Fi'de görüntü şifrelenmeden gider; sadece güvendiğin ağlarda kullan · Wi‑Fi video is not encrypted; use it on networks you trust
+- Mac ve iPad/iPhone uygulamaları aynı sürüm olmalı (2.0) · Keep the Mac and device apps on the same version
 
-<sub>Görseller temsilidir · Images are illustrations. Bu proje Apple Inc. ile bağlantılı değildir; iPad, Mac, Apple Pencil ve Sidecar Apple Inc.'in ticari markalarıdır. · Not affiliated with Apple Inc.; iPad, Mac, Apple Pencil and Sidecar are trademarks of Apple Inc.</sub>
+<sub>Görseller temsilidir · Images are illustrations. Bu proje Apple Inc. ile bağlantılı değildir; iPad, iPhone, Mac, Apple Pencil ve Sidecar Apple Inc.'in ticari markalarıdır; Duet Display kendi sahibinin markasıdır. · Not affiliated with Apple Inc.; iPad, iPhone, Mac, Apple Pencil and Sidecar are trademarks of Apple Inc.; Duet Display is a trademark of its owner.</sub>
 
 **Lisans · License:** [MIT](LICENSE)

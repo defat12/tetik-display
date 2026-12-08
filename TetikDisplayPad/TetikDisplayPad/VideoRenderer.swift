@@ -1,26 +1,28 @@
 //
-//  H264Renderer.swift
-//  TetikDisplayPad (iPad)
+//  VideoRenderer.swift
+//  TetikDisplayPad (iPad / iPhone)
 //
-//  Gelen H.264 karelerini donanımsal olarak çözüp ekrana basar.
+//  Gelen H.264 / HEVC karelerini donanımsal olarak çözüp ekrana basar.
 //  AVSampleBufferDisplayLayer çözmeyi kendi içinde VideoToolbox ile yapar.
 //
 
 import Foundation
 import AVFoundation
 import CoreMedia
+import TetikProtocol
 
 /// Sendable olmayan Core Media nesnelerini ana kuyruğa taşımak için.
 nonisolated struct UncheckedBox<T>: @unchecked Sendable {
     let value: T
 }
 
-nonisolated final class H264Renderer: @unchecked Sendable {
+nonisolated final class VideoRenderer: @unchecked Sendable {
     var onFirstFrame: (@Sendable () -> Void)?
 
     private let lock = NSLock()
     private var format: CMVideoFormatDescription?
     private var lastParameterSets: [Data] = []
+    private var lastCodec = VideoCodec.h264
     private var firstFrameShown = false
     private var videoSize = CGSize.zero
     private weak var displayLayer: AVSampleBufferDisplayLayer?
@@ -48,8 +50,8 @@ nonisolated final class H264Renderer: @unchecked Sendable {
         }
     }
 
-    func updateFormat(parameterSets sets: [Data]) {
-        let unchanged = lock.withLock { sets == lastParameterSets }
+    func updateFormat(parameterSets sets: [Data], codec: VideoCodec) {
+        let unchanged = lock.withLock { sets == lastParameterSets && codec == lastCodec }
         if unchanged { return }
 
         // Parametre setlerini çağrı boyunca sabit kalan belleğe kopyala.
@@ -64,14 +66,28 @@ nonisolated final class H264Renderer: @unchecked Sendable {
         let sizes = sets.map { $0.count }
 
         var newFormat: CMVideoFormatDescription?
-        let status = CMVideoFormatDescriptionCreateFromH264ParameterSets(
-            allocator: kCFAllocatorDefault,
-            parameterSetCount: sets.count,
-            parameterSetPointers: pointers,
-            parameterSetSizes: sizes,
-            nalUnitHeaderLength: 4,
-            formatDescriptionOut: &newFormat
-        )
+        let status: OSStatus
+        switch codec {
+        case .h264:
+            status = CMVideoFormatDescriptionCreateFromH264ParameterSets(
+                allocator: kCFAllocatorDefault,
+                parameterSetCount: sets.count,
+                parameterSetPointers: pointers,
+                parameterSetSizes: sizes,
+                nalUnitHeaderLength: 4,
+                formatDescriptionOut: &newFormat
+            )
+        case .hevc:
+            status = CMVideoFormatDescriptionCreateFromHEVCParameterSets(
+                allocator: kCFAllocatorDefault,
+                parameterSetCount: sets.count,
+                parameterSetPointers: pointers,
+                parameterSetSizes: sizes,
+                nalUnitHeaderLength: 4,
+                extensions: nil,
+                formatDescriptionOut: &newFormat
+            )
+        }
         guard status == noErr, let newFormat else {
             print("Format oluşturulamadı: \(status)")
             return
@@ -81,6 +97,7 @@ nonisolated final class H264Renderer: @unchecked Sendable {
         lock.withLock {
             format = newFormat
             lastParameterSets = sets
+            lastCodec = codec
             videoSize = CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
         }
     }

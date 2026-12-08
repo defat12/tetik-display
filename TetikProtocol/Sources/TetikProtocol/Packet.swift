@@ -2,7 +2,7 @@
 //  Packet.swift
 //  TetikProtocol (Mac ve iPad ortak)
 //
-//  Mac <-> iPad arasındaki basit paket biçimi:
+//  Mac <-> iPad/iPhone arasındaki basit paket biçimi:
 //  [4 bayt uzunluk (big-endian, tür baytı dahil)] [1 bayt tür] [veri]
 //  Bu dosya iki uygulamada da tek kaynak olarak kullanılır.
 //
@@ -74,6 +74,18 @@ public enum Packet {
     public static let input: UInt8 = 4
     /// iPad -> Mac: klavye tuşu, [1 bayt: 1 = basıldı, 0 = bırakıldı][2 bayt HID usage].
     public static let key: UInt8 = 5
+    /// iPad/iPhone -> Mac: `DeviceHello` (JSON). `deviceInfo`nun yerini alır.
+    public static let hello: UInt8 = 6
+    /// Mac -> iPad/iPhone: `StreamInfo` (JSON).
+    public static let streamInfo: UInt8 = 7
+    /// Mac -> iPad/iPhone: HEVC VPS/SPS/PPS, `parameterSets` ile aynı biçimde.
+    public static let hevcParameterSets: UInt8 = 8
+    /// Her iki yön: gecikme ölçümü. [8 bayt zaman damgası]; alan taraf aynısını `pong` ile geri yollar.
+    public static let ping: UInt8 = 9
+    public static let pong: UInt8 = 10
+
+    /// Bu sürümün protokol numarası (DeviceHello.protocolVersion).
+    public static let protocolVersion = 2
 
     public static func make(type: UInt8, payload: Data) -> Data {
         var data = Data(capacity: payload.count + 5)
@@ -112,6 +124,58 @@ public enum Packet {
         var bits = usage.bigEndian
         withUnsafeBytes(of: &bits) { payload.append(contentsOf: $0) }
         return make(type: key, payload: payload)
+    }
+
+    // MARK: - JSON mesajlar
+
+    public static func makeJSON<T: Encodable>(type: UInt8, _ value: T) -> Data? {
+        guard let payload = try? JSONEncoder().encode(value) else { return nil }
+        return make(type: type, payload: payload)
+    }
+
+    public static func parseJSON<T: Decodable>(_ type: T.Type, _ payload: Data) -> T? {
+        try? JSONDecoder().decode(type, from: Data(payload))
+    }
+
+    // MARK: - Ping / pong
+
+    public static func makePing(type: UInt8 = ping, timestamp: UInt64) -> Data {
+        var payload = Data(capacity: 8)
+        var bits = timestamp.bigEndian
+        withUnsafeBytes(of: &bits) { payload.append(contentsOf: $0) }
+        return make(type: type, payload: payload)
+    }
+
+    public static func parseTimestamp(_ payload: Data) -> UInt64? {
+        let bytes = Data(payload)
+        guard bytes.count >= 8 else { return nil }
+        return bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bigEndian
+    }
+
+    // MARK: - Parametre setleri (SPS/PPS, HEVC'de VPS/SPS/PPS)
+
+    public static func makeParameterSets(_ sets: [Data], codec: VideoCodec) -> Data {
+        var payload = Data()
+        for set in sets {
+            var length = UInt16(set.count).bigEndian
+            withUnsafeBytes(of: &length) { payload.append(contentsOf: $0) }
+            payload.append(set)
+        }
+        return make(type: codec == .hevc ? hevcParameterSets : parameterSets, payload: payload)
+    }
+
+    public static func parseParameterSets(_ payload: Data) -> [Data] {
+        let bytes = Data(payload)
+        var sets: [Data] = []
+        var index = 0
+        while index + 2 <= bytes.count {
+            let size = Int(bytes[index]) << 8 | Int(bytes[index + 1])
+            index += 2
+            guard index + size <= bytes.count else { break }
+            sets.append(bytes.subdata(in: index..<(index + size)))
+            index += size
+        }
+        return sets
     }
 
     public static func parseKey(_ payload: Data) -> KeyEvent? {
