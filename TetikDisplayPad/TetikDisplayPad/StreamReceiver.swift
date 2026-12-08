@@ -29,6 +29,8 @@ nonisolated final class StreamReceiver: @unchecked Sendable {
     var onParameterSets: (@Sendable ([Data], VideoCodec) -> Void)?
     var onVideoFrame: (@Sendable (Data) -> Void)?
     var onStreamInfo: (@Sendable (StreamInfo) -> Void)?
+    /// (örnekleme hızı, kanal, Int16 PCM)
+    var onAudio: (@Sendable (UInt32, UInt8, Data) -> Void)?
     /// nil = bağlantı yok.
     var onConnectionChanged: (@Sendable (LinkKind?) -> Void)?
 
@@ -226,6 +228,11 @@ nonisolated final class StreamReceiver: @unchecked Sendable {
         case Packet.streamInfo:
             if let info = Packet.parseJSON(StreamInfo.self, payload) {
                 onStreamInfo?(info)
+            }
+
+        case Packet.audio:
+            if let audio = Packet.parseAudio(payload) {
+                onAudio?(audio.sampleRate, audio.channels, audio.pcm)
             }
 
         case Packet.ping:

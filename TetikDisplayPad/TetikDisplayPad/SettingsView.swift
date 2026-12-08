@@ -65,6 +65,14 @@ struct SettingsView: View {
                     Text("Kalem baskı ve eğim bilgisiyle çizer; havada gezdirince imleç onu takip eder.")
                 }
 
+                Section {
+                    Toggle("Mac'in sesini bu cihazda çal", isOn: $settings.playAudio)
+                } header: {
+                    Text("Ses")
+                } footer: {
+                    Text("Mac'te ses çıkışı olarak \"Tetik Display\" seçilince ses buradan çıkar. Sesi bu cihazın düğmeleriyle aç/kıs.")
+                }
+
                 Section("Ekran") {
                     Picker("Yön", selection: $settings.orientation) {
                         ForEach(OrientationLock.allCases) { Text($0.title).tag($0) }
@@ -103,6 +111,9 @@ struct SettingsView: View {
         }
         .onChange(of: settings.wifiVisible) { _, visible in
             model.setWiFiVisible(visible)
+        }
+        .onChange(of: settings.playAudio) { _, _ in
+            model.audioSettingChanged()
         }
         .onChange(of: settings.keepAwake) { _, _ in
             model.updateIdleTimer()

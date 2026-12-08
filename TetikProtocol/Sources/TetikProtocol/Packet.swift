@@ -83,9 +83,11 @@ public enum Packet {
     /// Her iki yön: gecikme ölçümü. [8 bayt zaman damgası]; alan taraf aynısını `pong` ile geri yollar.
     public static let ping: UInt8 = 9
     public static let pong: UInt8 = 10
+    /// Mac -> iPad/iPhone: ses. [4 bayt örnekleme hızı][1 bayt kanal][Int16 PCM, araya girmeli (interleaved), little-endian]
+    public static let audio: UInt8 = 11
 
     /// Bu sürümün protokol numarası (DeviceHello.protocolVersion).
-    public static let protocolVersion = 2
+    public static let protocolVersion = 3
 
     public static func make(type: UInt8, payload: Data) -> Data {
         var data = Data(capacity: payload.count + 5)
@@ -135,6 +137,27 @@ public enum Packet {
 
     public static func parseJSON<T: Decodable>(_ type: T.Type, _ payload: Data) -> T? {
         try? JSONDecoder().decode(type, from: Data(payload))
+    }
+
+    // MARK: - Ses
+
+    public static func makeAudio(sampleRate: UInt32, channels: UInt8, pcm: Data) -> Data {
+        var payload = Data(capacity: pcm.count + 5)
+        var rate = sampleRate.bigEndian
+        withUnsafeBytes(of: &rate) { payload.append(contentsOf: $0) }
+        payload.append(channels)
+        payload.append(pcm)
+        return make(type: audio, payload: payload)
+    }
+
+    /// (örnekleme hızı, kanal sayısı, PCM verisi)
+    public static func parseAudio(_ payload: Data) -> (sampleRate: UInt32, channels: UInt8, pcm: Data)? {
+        let bytes = Data(payload)
+        guard bytes.count >= 5 else { return nil }
+        let rate = bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.bigEndian
+        let channels = bytes[4]
+        guard rate > 0, channels > 0 else { return nil }
+        return (rate, channels, bytes.subdata(in: 5..<bytes.count))
     }
 
     // MARK: - Ping / pong

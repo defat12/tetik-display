@@ -9,5 +9,7 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tetik Display, aynı Wi‑Fi ağındaki iPad ve iPhone'ları bulup ekranı kablosuz göndermek için yerel ağı kullanır.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tetik Display, Mac'in sesini iPad veya iPhone'a göndermek için "Tetik Display" ses aygıtını dinler. Mikrofonun kaydedilmez.</string>
 </dict>
 </plist>

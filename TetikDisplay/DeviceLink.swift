@@ -25,6 +25,7 @@ nonisolated final class DeviceLink: @unchecked Sendable {
     private let lock = NSLock()
     private var open = true
     private var pendingWrites = 0
+    private var pendingAudio = 0
     private var droppedFrames = 0
     private var roundTrip: TimeInterval?
     private let sendQueue = DispatchQueue(label: "tetik.send", qos: .userInteractive)
@@ -72,6 +73,27 @@ nonisolated final class DeviceLink: @unchecked Sendable {
             onNeedKeyFrame?()
         case .send:
             enqueueWrite(data, counted: true)
+        }
+    }
+
+    /// Ses paketi (~10 ms). Bağlantı tıkanırsa sesi biriktirmek yerine atar ki gecikme büyümesin.
+    func sendAudio(_ data: Data) {
+        let ok: Bool = lock.withLock {
+            guard open, pendingAudio < 8 else { return false }
+            pendingAudio += 1
+            return true
+        }
+        guard ok else { return }
+        let stream = self.stream
+        sendQueue.async { [weak self] in
+            do {
+                try stream.write(data)
+            } catch {
+                stream.close()
+            }
+            if let self {
+                self.lock.withLock { self.pendingAudio -= 1 }
+            }
         }
     }
 

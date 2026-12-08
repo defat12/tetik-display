@@ -66,4 +66,21 @@ struct MessageTests {
             KeyEvent(usage: KeyCombo.command, isDown: false),
         ])
     }
+
+    @Test func audioRoundTrip() throws {
+        let pcm = Data([1, 0, 2, 0, 3, 0, 4, 0])
+        let packet = Packet.makeAudio(sampleRate: 48_000, channels: 2, pcm: pcm)
+        #expect(packet[4] == Packet.audio)
+        let parsed = try #require(Packet.parseAudio(packet.dropFirst(5)))
+        #expect(parsed.sampleRate == 48_000)
+        #expect(parsed.channels == 2)
+        #expect(parsed.pcm == pcm)
+        #expect(Packet.parseAudio(Data([0, 0, 0, 0, 2])) == nil)
+    }
+
+    @Test func oldHelloWithoutAudioStillDecodes() throws {
+        let json = #"{"protocolVersion":2,"id":"A","name":"iPad","kind":"ipad","pixelWidth":10,"pixelHeight":20,"maxFPS":60,"supportsHEVC":false,"lowPowerMode":false,"isCharging":false}"#
+        let hello = try #require(Packet.parseJSON(DeviceHello.self, Data(json.utf8)))
+        #expect(hello.wantsAudio == nil)
+    }
 }

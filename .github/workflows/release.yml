@@ -46,6 +46,10 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             DEVELOPMENT_TEAM="" \
             PRODUCT_BUNDLE_IDENTIFIER=com.tetikdisplay.mac
+          # Ses sürücüsünü derleyip uygulamanın içine koy ("Kur" düğmesi buradan kurar).
+          AudioDriver/build.sh
+          cp -R AudioDriver/build/TetikAudio.driver build/Release/TetikDisplay.app/Contents/Resources/
+          codesign --force --sign - --preserve-metadata=entitlements,flags build/Release/TetikDisplay.app
           ditto -c -k --keepParent build/Release/TetikDisplay.app TetikDisplay-macOS.zip
 
       - name: iPad uygulamasını derle / Build iPad app

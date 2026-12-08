@@ -37,6 +37,7 @@
 - ✏️ **Apple Pencil**: baskı + eğim, çift dokunma / sıkma = kısayol · pressure + tilt, double-tap / squeeze shortcuts
 - ⌨️ **Klavye + kısayol çubuğu** · Keyboard and a shortcut bar (⌘ ⌥ ⌃ ⇧, geri al · undo, kopyala · copy, Mission Control…)
 - 📊 **Bilgi rozeti** · Stats overlay: fps, Mbit/s, gecikme · latency, pil · battery on the Mac menu
+- 🔊 **Ses** · Audio: Ses ayarlarında **"Tetik Display"** çıkışı; Mac'in sesi iPad/iPhone'dan çalar · a "Tetik Display" output device plays your Mac's sound on the iPad/iPhone
 - 🔋 **Düşük güç modu** · Low Power Mode on the device drops to 30 FPS automatically
 
 ## 🆚 Karşılaştırma · Comparison
@@ -70,7 +71,8 @@
 2. [Sideloadly](https://sideloadly.io) veya [AltStore](https://altstore.io) ile kendi Apple ID'nle iPad'e yükle · Install with your own Apple ID
 3. iPad'de *Ayarlar → Genel → VPN ve Aygıt Yönetimi* → geliştiriciye güven / trust the developer; *Geliştirici Modu / Developer Mode* açık olmalı
 4. Uygulamayı aç, kabloyu tak 🎉 · Open the app and plug in
-5. **Wi‑Fi için** · For Wi‑Fi: iki cihaz aynı ağda olsun, Mac'teki menüde cihazın yanındaki **Bağlan**'a bir kez bas · same network, press **Connect** once in the Mac menu
+5. **Ses için** · For audio: Mac menüsünde *Sesi iPad/iPhone'dan çal* → **Kur** (bir kez yönetici şifresi · admin password once). Kaynaktan derlediysen / from source: `AudioDriver/install.sh`
+6. **Wi‑Fi için** · For Wi‑Fi: iki cihaz aynı ağda olsun, Mac'teki menüde cihazın yanındaki **Bağlan**'a bir kez bas · same network, press **Connect** once in the Mac menu
 
 > ⚠️ Her yeni sürümde Mac izinlerini (Ekran Kaydı, Erişilebilirlik) yeniden vermen gerekebilir · You may need to re-grant permissions after each update.
 
@@ -119,6 +121,8 @@ Mac ve iPad'in paylaştığı paket biçimi `TetikProtocol/` yerel Swift paketin
 - Ücretsiz Apple ID'de iPad uygulaması **7 günde bir** yeniden yüklenmeli · With a free Apple ID, reinstall the iPad app every 7 days
 - ⌘Tab, ⌘Boşluk, ⌘H ve 🌐 tuşunu iPadOS kendisi alır, Mac'e gitmez · iPadOS keeps ⌘Tab, ⌘Space, ⌘H and the 🌐 key for itself
 - Sanal ekran için Apple'ın belgelenmemiş API'si kullanılır, App Store'da yok · Uses an undocumented Apple API, so it's not on the App Store
+- Ses çıkışının Mac'te ses düzeyi yok; sesi iPad/iPhone'un düğmeleriyle ayarla · The audio output has no volume control on the Mac; use the device's buttons
+- Ses sürücüsünü kaldırmak için · To remove the audio driver: `AudioDriver/install.sh --uninstall`
 - Wi‑Fi'de görüntü şifrelenmeden gider; sadece güvendiğin ağlarda kullan · Wi‑Fi video is not encrypted; use it on networks you trust
 - Mac ve iPad/iPhone uygulamaları aynı sürüm olmalı (2.0) · Keep the Mac and device apps on the same version
 

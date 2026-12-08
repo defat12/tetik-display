@@ -58,10 +58,13 @@ public struct DeviceHello: Codable, Equatable, Sendable {
     /// 0...1, bilinmiyorsa nil.
     public var batteryLevel: Float?
     public var isCharging: Bool
+    /// Cihaz Mac'in sesini çalmak istiyor mu? (protokol 3+, eski sürümlerde yok = nil)
+    public var wantsAudio: Bool?
 
     public init(protocolVersion: Int = Packet.protocolVersion, id: String, name: String, kind: DeviceKind,
                 pixelWidth: Int, pixelHeight: Int, maxFPS: Int = 60, supportsHEVC: Bool = false,
-                lowPowerMode: Bool = false, batteryLevel: Float? = nil, isCharging: Bool = false) {
+                lowPowerMode: Bool = false, batteryLevel: Float? = nil, isCharging: Bool = false,
+                wantsAudio: Bool? = nil) {
         self.protocolVersion = protocolVersion
         self.id = id
         self.name = name
@@ -73,6 +76,7 @@ public struct DeviceHello: Codable, Equatable, Sendable {
         self.lowPowerMode = lowPowerMode
         self.batteryLevel = batteryLevel
         self.isCharging = isCharging
+        self.wantsAudio = wantsAudio
     }
 
     /// Mac'in sanal ekranı yeniden kurmasını gerektiren alanlar değişti mi?

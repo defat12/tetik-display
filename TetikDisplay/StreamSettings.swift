@@ -142,6 +142,10 @@ final class StreamSettings {
     var adaptiveBitRate: Bool { didSet { save(adaptiveBitRate, Keys.adaptive) } }
     var useAsMainDisplay: Bool { didSet { save(useAsMainDisplay, Keys.useAsMain) } }
     var wifiEnabled: Bool { didSet { save(wifiEnabled, Keys.wifi) } }
+    /// Mac'in sesini bağlı iPad/iPhone'a gönder.
+    var audioEnabled: Bool { didSet { save(audioEnabled, Keys.audio) } }
+    /// Cihaz bağlanınca Mac'in ses çıkışını kendiliğinden "Tetik Display" yap.
+    var autoSwitchOutput: Bool { didSet { save(autoSwitchOutput, Keys.autoSwitchOutput) } }
     /// Wi‑Fi'de otomatik bağlanılmasına izin verilen cihaz kimlikleri.
     private(set) var trustedDeviceIDs: Set<String>
 
@@ -159,6 +163,8 @@ final class StreamSettings {
         static let useAsMain = "useAsMainDisplay"
         static let wifi = "wifiEnabled"
         static let trusted = "trustedDeviceIDs"
+        static let audio = "audioEnabled"
+        static let autoSwitchOutput = "autoSwitchAudioOutput"
     }
 
     init() {
@@ -172,6 +178,8 @@ final class StreamSettings {
         adaptiveBitRate = d.object(forKey: Keys.adaptive) as? Bool ?? true
         useAsMainDisplay = d.bool(forKey: Keys.useAsMain)
         wifiEnabled = d.object(forKey: Keys.wifi) as? Bool ?? true
+        audioEnabled = d.object(forKey: Keys.audio) as? Bool ?? true
+        autoSwitchOutput = d.object(forKey: Keys.autoSwitchOutput) as? Bool ?? true
         trustedDeviceIDs = Set(d.stringArray(forKey: Keys.trusted) ?? [])
     }
 

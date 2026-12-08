@@ -36,6 +36,7 @@ final class ReceiverModel {
     let isPhone = UIDevice.current.userInterfaceIdiom == .phone
 
     @ObservationIgnored let renderer = VideoRenderer()
+    @ObservationIgnored private let audioPlayer = AudioPlayer()
     @ObservationIgnored let settings = AppSettings.shared
     @ObservationIgnored private let receiver = StreamReceiver()
     @ObservationIgnored private var started = false
@@ -64,11 +65,15 @@ final class ReceiverModel {
         receiver.onVideoFrame = { frame in
             renderer.enqueue(frame)
         }
+        let audioPlayer = self.audioPlayer
+        receiver.onAudio = { sampleRate, channels, pcm in
+            audioPlayer.enqueue(sampleRate: sampleRate, channels: channels, pcm: pcm)
+        }
         receiver.onStreamInfo = { [weak self] info in
             Task { @MainActor in self?.streamInfo = info }
         }
         receiver.onConnectionChanged = { [weak self] link in
-            if link != nil { renderer.reset() }
+            if link != nil { renderer.reset() } else { audioPlayer.stop() }
             Task { @MainActor in
                 guard let self else { return }
                 self.link = link
@@ -143,7 +148,8 @@ final class ReceiverModel {
             supportsHEVC: VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC),
             lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
             batteryLevel: battery >= 0 ? battery : nil,
-            isCharging: device.batteryState == .charging || device.batteryState == .full
+            isCharging: device.batteryState == .charging || device.batteryState == .full,
+            wantsAudio: settings.playAudio
         )
     }
 
@@ -181,6 +187,12 @@ final class ReceiverModel {
         let isDown = !heldModifiers.contains(modifier)
         if isDown { heldModifiers.insert(modifier) } else { heldModifiers.remove(modifier) }
         receiver.send(Packet.makeKey(usage: modifier.usage, isDown: isDown))
+    }
+
+    /// "Sesi bu cihazda çal" değişti: Mac'e bildir.
+    func audioSettingChanged() {
+        if !settings.playAudio { audioPlayer.stop() }
+        sendHello()
     }
 
     func setWiFiVisible(_ visible: Bool) {

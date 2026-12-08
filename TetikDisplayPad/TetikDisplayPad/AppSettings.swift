@@ -183,6 +183,8 @@ final class AppSettings {
     var wifiVisible: Bool { didSet { save(wifiVisible, "wifiVisible") } }
     /// Görüntü gelmezken ekran kararmasın (bağlıyken hep açık kalır).
     var keepAwake: Bool { didSet { save(keepAwake, "keepAwake") } }
+    /// Mac'in sesini bu cihazda çal.
+    var playAudio: Bool { didSet { save(playAudio, "playAudio") } }
 
     private init() {
         let d = UserDefaults.standard
@@ -200,6 +202,7 @@ final class AppSettings {
         trackpadSpeed = d.object(forKey: "trackpadSpeed") as? Double ?? 1.0
         wifiVisible = d.object(forKey: "wifiVisible") as? Bool ?? true
         keepAwake = d.object(forKey: "keepAwake") as? Bool ?? true
+        playAudio = d.object(forKey: "playAudio") as? Bool ?? true
     }
 
     private func save(_ value: Any, _ key: String) {

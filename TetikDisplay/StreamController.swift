@@ -27,6 +27,11 @@ final class StreamController {
     private(set) var permissionWarning: String?
     private(set) var usbError: String?
     private(set) var launchAtLogin = false
+    /// Ses yakalanamıyorsa nedeni.
+    private(set) var audioError: String?
+    /// Sesin gittiği cihaz.
+    private(set) var audioTarget: DisplaySession?
+    private(set) var audioDriverInstalled = AudioCapture.isDriverInstalled
 
     var isStreaming: Bool { sessions.contains { $0.isStreaming } }
 
@@ -59,6 +64,9 @@ final class StreamController {
     @ObservationIgnored private var wifiConnecting = Set<String>()
     @ObservationIgnored private var wifiRetryAfter: [String: Date] = [:]
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private let audio = AudioCapture()
+    @ObservationIgnored private let audioRoute = AudioRoute()
+    @ObservationIgnored private var audioRetryAfter = Date.distantPast
 
     init() {
         let defaults = UserDefaults.standard
@@ -142,6 +150,10 @@ final class StreamController {
                 }
                 self.addSession(stream: stream, usbID: usbID)
             }
+        }
+        let route = audioRoute
+        audio.onAudio = { sampleRate, channels, pcm in
+            route.current?.sendAudio(Packet.makeAudio(sampleRate: sampleRate, channels: channels, pcm: pcm))
         }
         wifi.onChange = { [weak self] devices in
             Task { @MainActor in
@@ -253,6 +265,10 @@ final class StreamController {
                     session.disconnect()
                 }
             }
+        case StreamSettings.Keys.audio, StreamSettings.Keys.autoSwitchOutput:
+            audioError = nil
+            audioRetryAfter = .distantPast
+            updateAudio()
         case StreamSettings.Keys.adaptive, StreamSettings.Keys.trusted:
             break
         default:
@@ -260,6 +276,56 @@ final class StreamController {
             for session in sessions {
                 session.restart()
             }
+        }
+    }
+
+    // MARK: - Ses
+
+    /// "Tetik Display" ses çıkışından gelen sesi, sesi isteyen ilk cihaza gönder.
+    private func updateAudio() {
+        let target = settings.audioEnabled
+            ? sessions.first { $0.isStreaming && $0.hello?.wantsAudio == true }
+            : nil
+        if audioTarget !== target {
+            audioTarget = target
+            audioRoute.current = target?.link
+        }
+        audioDriverInstalled = AudioCapture.isDriverInstalled
+
+        guard target != nil else {
+            if audio.isRunning {
+                audio.stop()
+                audio.restoreMacOutput()
+            }
+            return
+        }
+        guard !audio.isRunning, Date() >= audioRetryAfter else { return }
+        do {
+            try audio.start()
+            if settings.autoSwitchOutput { audio.routeMacOutputToDevice() }
+            audioError = nil
+        } catch {
+            audioError = error.localizedDescription
+            audioRetryAfter = Date().addingTimeInterval(10) // izin / kurulum bekleniyor olabilir
+        }
+    }
+
+    /// Ses sürücüsünü yönetici izniyle kurar (uygulamanın içindeki kopyadan).
+    func installAudioDriver() {
+        guard let driver = Bundle.main.url(forResource: "TetikAudio", withExtension: "driver") else {
+            audioError = "Uygulamada sürücü yok. Terminal'de AudioDriver/install.sh çalıştır."
+            return
+        }
+        let source = driver.path.replacingOccurrences(of: "'", with: "'\\''")
+        let command = "mkdir -p /Library/Audio/Plug-Ins/HAL && rm -rf /Library/Audio/Plug-Ins/HAL/TetikAudio.driver && cp -R '\(source)' /Library/Audio/Plug-Ins/HAL/ && chown -R root:wheel /Library/Audio/Plug-Ins/HAL/TetikAudio.driver && killall coreaudiod"
+        let script = "do shell script \"\(command.replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+        var error: NSDictionary?
+        NSAppleScript(source: script)?.executeAndReturnError(&error)
+        if let error {
+            audioError = "Kurulum yapılamadı: \(error[NSAppleScript.errorMessage] as? String ?? "bilinmeyen hata")"
+        } else {
+            audioError = nil
+            audioRetryAfter = Date().addingTimeInterval(3) // coreaudiod yeniden başlasın
         }
     }
 
@@ -299,7 +365,19 @@ final class StreamController {
             session.tick()
         }
         evaluateWiFi()
+        updateAudio()
         // Kullanıcı izni sonradan verdiyse uyarıyı kaldır (soru tekrar sorulmaz).
         if permissionWarning != nil { checkPermissions(prompt: false) }
+    }
+}
+
+/// Ses kuyruğundan okunan "şu an sesin gittiği bağlantı".
+nonisolated final class AudioRoute: @unchecked Sendable {
+    private let lock = NSLock()
+    private var link: DeviceLink?
+
+    var current: DeviceLink? {
+        get { lock.withLock { link } }
+        set { lock.withLock { link = newValue } }
     }
 }

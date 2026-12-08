@@ -130,6 +130,10 @@ struct ContentView: View {
         Toggle("iPad/iPhone'u ana ekran yap", isOn: $bindable.useAsMainDisplay)
             .disabled(settings.mode != .extend)
         Toggle("Wi‑Fi ile kablosuz bağlan", isOn: $bindable.wifiEnabled)
+        Toggle("Sesi iPad/iPhone'dan çal", isOn: $bindable.audioEnabled)
+        if settings.audioEnabled {
+            audioStatus
+        }
         Toggle("Mac açılınca otomatik başlat", isOn: Binding(
             get: { controller.launchAtLogin },
             set: { controller.setLaunchAtLogin($0) }
@@ -141,12 +145,45 @@ struct ContentView: View {
                     ForEach(CodecSetting.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Bağlantı yavaşlayınca kaliteyi otomatik düşür", isOn: $bindable.adaptiveBitRate)
+                Toggle("Bağlanınca ses çıkışını Tetik Display yap", isOn: $bindable.autoSwitchOutput)
                 Text("120 FPS sadece ProMotion ekranlı iPad/iPhone'larda kullanılır. Cihaz düşük güç modundaysa 30 FPS'e inilir.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 6)
+        }
+    }
+}
+
+extension ContentView {
+    /// Ses sürücüsü kurulu mu, ses nereye gidiyor?
+    @ViewBuilder
+    var audioStatus: some View {
+        if !controller.audioDriverInstalled {
+            HStack {
+                Text("Ses için sürücü gerekli (bir kez, yönetici şifresiyle).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Kur") { controller.installAudioDriver() }
+                    .controlSize(.small)
+            }
+        } else if let error = controller.audioError {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let target = controller.audioTarget {
+            Label("Ses: \(target.displayName) (çıkış: Tetik Display)", systemImage: "speaker.wave.2.fill")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Text("Ses çıkışı olarak \"Tetik Display\"i seçince ses bağlı cihazdan çalar.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
