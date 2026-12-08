@@ -2,8 +2,8 @@
 //  TetikDisplayApp.swift
 //  TetikDisplay (Mac)
 //
-//  Mac ekranını USB-C kablo üzerinden iPad'e gönderen uygulama.
-//  Dock'ta görünmez; menü çubuğunda bir iPad simgesi olarak çalışır.
+//  Mac ekranını USB-C kablo ya da Wi‑Fi üzerinden iPad ve iPhone'lara gönderen uygulama.
+//  Dock'ta görünmez; menü çubuğunda bir simge olarak çalışır.
 //
 
 import SwiftUI
@@ -16,7 +16,7 @@ struct TetikDisplayApp: App {
         MenuBarExtra {
             ContentView(controller: controller)
         } label: {
-            Image(systemName: "ipad.landscape")
+            Image(systemName: controller.isStreaming ? "rectangle.on.rectangle.fill" : "rectangle.on.rectangle")
         }
         .menuBarExtraStyle(.window)
     }

@@ -2,7 +2,7 @@
 //  ScreenCapturer.swift
 //  TetikDisplay (Mac)
 //
-//  ScreenCaptureKit ile seçilen ekranı (sanal iPad ekranı ya da ana ekran) yakalar.
+//  ScreenCaptureKit ile seçilen ekranı (sanal cihaz ekranı ya da ana ekran) yakalar.
 //
 
 import Foundation
@@ -24,14 +24,16 @@ nonisolated final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelega
     /// Her tam kare için çağrılır (yakalama kuyruğunda).
     var onFrame: (@Sendable (CMSampleBuffer) -> Void)?
 
-    /// En büyük iPad (13" Pro) 2752 piksel; bunun üstü gereksiz bant genişliği.
-    private let maxLongSide = 2800
-
     private var stream: SCStream?
     private let queue = DispatchQueue(label: "tetik.capture", qos: .userInteractive)
 
     /// Yakalamayı başlatır ve kodlayıcı için piksel boyutunu döndürür.
-    func start(displayID: CGDirectDisplayID) async throws -> (width: Int, height: Int) {
+    /// - Parameters:
+    ///   - fitting: görüntü bu boyuta sığacak şekilde küçültülür (cihazın ekranı).
+    ///     Gerekenden büyük kare göndermek sadece bant genişliği harcar.
+    ///   - fps: en yüksek kare hızı.
+    func start(displayID: CGDirectDisplayID, fitting target: (width: Int, height: Int),
+               fps: Int) async throws -> (width: Int, height: Int) {
         await stop()
 
         // Yeni oluşturulan sanal ekranın listede görünmesi biraz sürebilir.
@@ -45,20 +47,19 @@ nonisolated final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelega
         guard let display = found else { throw CaptureError.noDisplay }
 
         // Ekranın gerçek piksel çözünürlüğü (Retina ise 2x).
-        var pixelWidth = display.width
-        var pixelHeight = display.height
+        var sourceWidth = display.width
+        var sourceHeight = display.height
         if let mode = CGDisplayCopyDisplayMode(display.displayID) {
-            pixelWidth = mode.pixelWidth
-            pixelHeight = mode.pixelHeight
+            sourceWidth = mode.pixelWidth
+            sourceHeight = mode.pixelHeight
         }
 
-        let longSide = max(pixelWidth, pixelHeight)
-        if longSide > maxLongSide {
-            let scale = Double(maxLongSide) / Double(longSide)
-            pixelWidth = Int(Double(pixelWidth) * scale)
-            pixelHeight = Int(Double(pixelHeight) * scale)
-        }
-        // H.264 için çift sayı olmalı.
+        // En-boy oranını koruyarak hedefe sığdır (büyütme yok).
+        let scale = min(1, min(Double(target.width) / Double(max(sourceWidth, 1)),
+                               Double(target.height) / Double(max(sourceHeight, 1))))
+        var pixelWidth = Int(Double(sourceWidth) * scale)
+        var pixelHeight = Int(Double(sourceHeight) * scale)
+        // Kodlayıcılar için çift sayı olmalı.
         pixelWidth -= pixelWidth % 2
         pixelHeight -= pixelHeight % 2
 
@@ -66,7 +67,7 @@ nonisolated final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelega
         let config = SCStreamConfiguration()
         config.width = pixelWidth
         config.height = pixelHeight
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(fps, 1)))
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         config.queueDepth = 5
         config.showsCursor = true

@@ -2,76 +2,74 @@
 //  StreamController.swift
 //  TetikDisplay (Mac)
 //
-//  Uygulama açılır açılmaz iPad'i bekler. iPad takılıp Tetik Display açılınca:
-//    - "İkinci ekran" modunda iPad boyutunda sanal bir monitör oluşturur,
-//    - o ekranı (ya da ayna modunda ana ekranı) yakalayıp iPad'e gönderir.
-//  Kablo çıkınca sanal ekranı kaldırır, pencereler Mac'e geri döner.
+//  Uygulama açılır açılmaz cihazları bekler:
+//    - USB ile takılan her iPad/iPhone'a bağlanır (kablo her zaman önceliklidir),
+//    - aynı Wi‑Fi ağındaki, daha önce izin verilmiş cihazlara kablosuz bağlanır,
+//    - her bağlı cihaz için ayrı bir DisplaySession (ayrı ekran) çalıştırır.
 //
 
 import Foundation
 import Observation
 import CoreGraphics
+import AppKit
 import ServiceManagement
-
-enum DisplayMode: String, CaseIterable, Identifiable {
-    case extend
-    case mirror
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .extend: return "İkinci ekran"
-        case .mirror: return "Ayna"
-        }
-    }
-}
+import TetikProtocol
 
 @MainActor
 @Observable
 final class StreamController {
-    var status = "iPad bekleniyor..."
-    var isStreaming = false
-    var fps = 0
-    var mbps = 0.0
+    let settings = StreamSettings()
+    private(set) var sessions: [DisplaySession] = []
+    /// Wi‑Fi'de bulunan ama henüz bağlı olmayan cihazlar.
+    private(set) var discovered: [DiscoveredDevice] = []
+    private(set) var usbAttachedCount = 0
+    /// İzin eksikse kullanıcıya gösterilecek uyarı.
+    private(set) var permissionWarning: String?
+    private(set) var usbError: String?
     private(set) var launchAtLogin = false
+    /// Ses yakalanamıyorsa nedeni.
+    private(set) var audioError: String?
+    /// Sesin gittiği cihaz.
+    private(set) var audioTarget: DisplaySession?
+    private(set) var audioDriverInstalled = AudioCapture.isDriverInstalled
 
-    var mode: DisplayMode {
-        didSet {
-            guard mode != oldValue else { return }
-            UserDefaults.standard.set(mode.rawValue, forKey: Keys.mode)
-            restartSession()
-        }
+    var isStreaming: Bool { sessions.contains { $0.isStreaming } }
+
+    /// Menü çubuğunda gösterilecek tek satırlık durum.
+    var status: String {
+        if let permissionWarning { return permissionWarning }
+        let streaming = sessions.filter(\.isStreaming).count
+        if streaming == 1 { return "1 cihaz bağlı" }
+        if streaming > 1 { return "\(streaming) cihaz bağlı" }
+        if !sessions.isEmpty { return "Cihaz bağlanıyor..." }
+        if let usbError { return "USB hatası: \(usbError). Tekrar deneniyor..." }
+        if usbAttachedCount > 0 { return "Cihaz takılı. iPad/iPhone'da Tetik Display'i aç." }
+        return settings.wifiEnabled
+            ? "iPad/iPhone bekleniyor (USB-C kablo ya da aynı Wi‑Fi)"
+            : "iPad/iPhone bekleniyor (USB-C kablo)"
     }
 
-    var useAsMainDisplay: Bool {
-        didSet {
-            guard useAsMainDisplay != oldValue else { return }
-            UserDefaults.standard.set(useAsMainDisplay, forKey: Keys.useAsMain)
-            applyMainDisplayPreference()
-        }
+    /// Wi‑Fi'de görünen ama henüz izin verilmemiş cihazlar.
+    var untrustedDevices: [DiscoveredDevice] {
+        discovered.filter { !settings.trustedDeviceIDs.contains($0.id) && !isConnected($0.id) }
     }
 
     private enum Keys {
-        static let mode = "displayMode"
-        static let useAsMain = "useAsMainDisplay"
         static let didSetupLogin = "didSetupLaunchAtLogin"
     }
 
     @ObservationIgnored private let watcher = USBMuxWatcher()
-    @ObservationIgnored private let capturer = ScreenCapturer()
-    @ObservationIgnored private let encoder = VideoEncoder()
-    @ObservationIgnored private let link = DeviceLink()
-    @ObservationIgnored private let injector = InputInjector()
-    @ObservationIgnored private var statsTimer: Timer?
-    @ObservationIgnored private var virtualDisplay: VirtualDisplay?
-    @ObservationIgnored private var previousMainDisplay: CGDirectDisplayID?
-    @ObservationIgnored private var deviceSize: (width: Int, height: Int)?
-    @ObservationIgnored private var sessionTask: Task<Void, Never>?
+    @ObservationIgnored private let usb = USBConnector()
+    @ObservationIgnored private let wifi = WiFiBrowser()
+    @ObservationIgnored private var wifiConnecting = Set<String>()
+    @ObservationIgnored private var wifiRetryAfter: [String: Date] = [:]
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private let audio = AudioCapture()
+    @ObservationIgnored private let audioRoute = AudioRoute()
+    @ObservationIgnored private var audioRetryAfter = Date.distantPast
 
     init() {
         let defaults = UserDefaults.standard
-        mode = DisplayMode(rawValue: defaults.string(forKey: Keys.mode) ?? "") ?? .extend
-        useAsMainDisplay = defaults.bool(forKey: Keys.useAsMain)
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         wireUp()
@@ -82,176 +80,266 @@ final class StreamController {
             setLaunchAtLogin(true)
         }
 
-        // Ekran kaydı izni yoksa bir kez iste.
-        if !CGPreflightScreenCaptureAccess() {
-            CGRequestScreenCaptureAccess()
-            status = "Ekran kaydı izni gerekli. Sistem Ayarları'nda Tetik Display'e izin ver, sonra uygulamayı yeniden aç."
-        } else if !InputInjector.hasPermission(prompt: true) {
-            // Dokunmatik / kalem için fareyi kontrol etme izni.
-            status = "Dokunmatik için izin gerekli: Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik → Tetik Display'i aç."
-        }
+        checkPermissions(prompt: true)
 
-        // Başlat düğmesi yok: hemen iPad'i dinlemeye başla.
+        // Başlat düğmesi yok: hemen cihazları dinlemeye başla.
         watcher.start()
-        startStats()
+        if settings.wifiEnabled { wifi.start() }
+
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+    }
+
+    // MARK: - Kullanıcı eylemleri
+
+    /// Wi‑Fi'de bulunan cihaza izin ver ve bağlan. Sonraki seferlerde kendiliğinden bağlanır.
+    func connect(_ device: DiscoveredDevice) {
+        settings.trust(device.id)
+        wifiRetryAfter[device.id] = nil
+        evaluateWiFi()
+    }
+
+    /// Cihazı unut: Wi‑Fi'de artık kendiliğinden bağlanma, bağlıysa kes.
+    func forget(_ session: DisplaySession) {
+        if let id = session.hello?.id { settings.forget(id) }
+        if session.transport == .wifi { session.disconnect() }
+    }
+
+    func disconnect(_ session: DisplaySession) {
+        // Wi‑Fi'de hemen yeniden bağlanmasın diye bir süre bekle.
+        if let id = session.hello?.id { wifiRetryAfter[id] = Date().addingTimeInterval(60) }
+        session.disconnect()
+    }
+
+    func isConnected(_ deviceID: String) -> Bool {
+        sessions.contains { $0.hello?.id == deviceID }
     }
 
     // MARK: - Bağlantılar
 
     private func wireUp() {
-        let encoder = self.encoder
-        let link = self.link
-        let injector = self.injector
+        let usb = self.usb
 
-        link.onInput = { event in
-            injector.handle(event)
+        settings.onChange = { [weak self] key in
+            self?.settingChanged(key)
         }
 
-        capturer.onFrame = { sampleBuffer in
-            if link.isConnected {
-                encoder.encode(sampleBuffer)
-            }
-        }
-        encoder.onOutput = { data, isKeyFrame in
-            link.send(data, isKeyFrame: isKeyFrame)
-        }
-        link.onNeedKeyFrame = {
-            encoder.requestKeyFrame()
-        }
-        link.onConnected = { [weak self] in
-            Task { @MainActor in
-                self?.status = "iPad'e bağlandı, ekran hazırlanıyor..."
-            }
-        }
-        link.onDeviceInfo = { [weak self] width, height in
-            Task { @MainActor in
-                self?.beginSession(width: width, height: height)
-            }
-        }
-        link.onDisconnected = { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                self.endSession()
-                self.status = "iPad bekleniyor... (kablo takılı ve iPad'de Tetik Display açık olmalı)"
-            }
-        }
         watcher.onAttached = { [weak self] deviceID in
-            link.deviceAttached(deviceID)
-            Task { @MainActor in
-                if self?.isStreaming == false {
-                    self?.status = "iPad bulundu. iPad'de Tetik Display'i aç."
-                }
-            }
+            usb.deviceAttached(deviceID)
+            Task { @MainActor in self?.usbError = nil }
         }
         watcher.onDetached = { deviceID in
-            link.deviceDetached(deviceID)
+            usb.deviceDetached(deviceID)
         }
         watcher.onError = { [weak self] message in
             Task { @MainActor in
-                self?.status = "USB hatası: \(message). Tekrar deneniyor..."
+                self?.usbError = message
                 try? await Task.sleep(for: .seconds(3))
                 self?.watcher.start()
             }
         }
-    }
-
-    // MARK: - Oturum
-
-    private func beginSession(width: Int, height: Int) {
-        deviceSize = (width, height)
-        sessionTask?.cancel()
-        sessionTask = Task { [weak self] in
-            await self?.runSession(width: width, height: height)
+        usb.onAttachedCountChanged = { [weak self] count in
+            Task { @MainActor in self?.usbAttachedCount = count }
+        }
+        usb.onConnected = { [weak self] usbID, stream in
+            Task { @MainActor in
+                guard let self else {
+                    stream.close()
+                    return
+                }
+                self.addSession(stream: stream, usbID: usbID)
+            }
+        }
+        let route = audioRoute
+        audio.onAudio = { sampleRate, channels, pcm in
+            route.current?.sendAudio(Packet.makeAudio(sampleRate: sampleRate, channels: channels, pcm: pcm))
+        }
+        wifi.onChange = { [weak self] devices in
+            Task { @MainActor in
+                self?.discovered = devices
+                self?.evaluateWiFi()
+            }
         }
     }
 
-    private func restartSession() {
-        guard let size = deviceSize, link.isConnected else { return }
-        beginSession(width: size.width, height: size.height)
+    private func addSession(stream: ByteStream, usbID: Int?) {
+        let session = DisplaySession(link: DeviceLink(stream: stream), settings: settings, usbID: usbID)
+        session.onIdentified = { [weak self] session in
+            self?.identified(session)
+        }
+        session.onEnded = { [weak self] session in
+            self?.removeSession(session)
+        }
+        sessions.append(session)
+        updatePrimary()
+        session.start()
     }
 
-    private func runSession(width: Int, height: Int) async {
-        await teardown()
-        do {
-            let displayID: CGDirectDisplayID
-            switch mode {
-            case .extend:
-                let display = try VirtualDisplay(pixelWidth: width, pixelHeight: height)
-                virtualDisplay = display
-                displayID = display.displayID
-                try await Task.sleep(for: .milliseconds(800)) // macOS ekranı yerleştirsin
-                if useAsMainDisplay { makeVirtualMain() }
-            case .mirror:
-                displayID = CGMainDisplayID()
-            }
-
-            try Task.checkCancellation()
-            guard link.isConnected else {
-                await teardown()
+    /// Aynı cihaz hem USB hem Wi‑Fi ile bağlıysa kablolu olanı tut.
+    private func identified(_ session: DisplaySession) {
+        guard let deviceID = session.hello?.id else { return }
+        let duplicates = sessions.filter { $0 !== session && $0.hello?.id == deviceID }
+        for other in duplicates {
+            if session.transport == .usb || other.transport == .wifi {
+                other.disconnect()
+            } else {
+                session.disconnect()
                 return
             }
+        }
+        wifiConnecting.remove(deviceID)
+    }
 
-            let size = try await capturer.start(displayID: displayID)
-            try encoder.configure(width: size.width, height: size.height)
-            encoder.requestKeyFrame()
-            injector.setTarget(displayID) // dokunuşlar bu ekrana gitsin
+    private func removeSession(_ session: DisplaySession) {
+        sessions.removeAll { $0 === session }
+        updatePrimary()
+        if let usbID = session.usbID {
+            usb.sessionEnded(usbID)
+        }
+        if session.transport == .wifi, let id = session.hello?.id, wifiRetryAfter[id] == nil {
+            // Ağ kısa süre gittiyse birkaç saniye sonra tekrar dene.
+            wifiRetryAfter[id] = Date().addingTimeInterval(3)
+        }
+    }
 
-            isStreaming = true
-            status = mode == .extend
-                ? "iPad ikinci ekran olarak çalışıyor."
-                : "Mac ekranı iPad'e aynalanıyor."
-        } catch is CancellationError {
-            // Yeni oturum başladı, sorun yok.
+    private func updatePrimary() {
+        let primary = sessions.first
+        for session in sessions {
+            session.isPrimary = session === primary
+        }
+    }
+
+    // MARK: - Wi‑Fi
+
+    /// İzinli ve bağlı olmayan Wi‑Fi cihazlarına bağlan.
+    private func evaluateWiFi() {
+        guard settings.wifiEnabled else { return }
+        let now = Date()
+        for device in discovered {
+            guard settings.trustedDeviceIDs.contains(device.id),
+                  !isConnected(device.id),
+                  !wifiConnecting.contains(device.id),
+                  (wifiRetryAfter[device.id] ?? .distantPast) <= now else { continue }
+            wifiConnecting.insert(device.id)
+            let endpoint = device.endpoint
+            let deviceID = device.id
+            Thread.detachNewThread { [weak self] in
+                let stream = try? NetworkByteStream.connect(to: endpoint)
+                Task { @MainActor in
+                    guard let self else {
+                        stream?.close()
+                        return
+                    }
+                    guard let stream, self.settings.wifiEnabled, !self.isConnected(deviceID) else {
+                        stream?.close()
+                        self.wifiConnecting.remove(deviceID)
+                        self.wifiRetryAfter[deviceID] = Date().addingTimeInterval(5)
+                        return
+                    }
+                    self.addSession(stream: stream, usbID: nil)
+                    // Cihaz kendini tanıtınca `identified` bu kaydı siler; tanıtmazsa bir süre sonra.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(10))
+                        self.wifiConnecting.remove(deviceID)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Ayarlar
+
+    private func settingChanged(_ key: String) {
+        switch key {
+        case StreamSettings.Keys.useAsMain:
+            for session in sessions {
+                session.applyMainDisplayPreference(settings.useAsMainDisplay)
+            }
+        case StreamSettings.Keys.wifi:
+            if settings.wifiEnabled {
+                wifi.start()
+            } else {
+                wifi.stop()
+                for session in sessions where session.transport == .wifi {
+                    session.disconnect()
+                }
+            }
+        case StreamSettings.Keys.audio, StreamSettings.Keys.autoSwitchOutput:
+            audioError = nil
+            audioRetryAfter = .distantPast
+            updateAudio()
+        case StreamSettings.Keys.adaptive, StreamSettings.Keys.trusted:
+            break
+        default:
+            // Görüntüyü etkileyen ayar: yayınları yeni ayarlarla baştan kur.
+            for session in sessions {
+                session.restart()
+            }
+        }
+    }
+
+    // MARK: - Ses
+
+    /// "Tetik Display" ses çıkışından gelen sesi, sesi isteyen ilk cihaza gönder.
+    private func updateAudio() {
+        let target = settings.audioEnabled
+            ? sessions.first { $0.isStreaming && $0.hello?.wantsAudio == true }
+            : nil
+        if audioTarget !== target {
+            audioTarget = target
+            audioRoute.current = target?.link
+        }
+        audioDriverInstalled = AudioCapture.isDriverInstalled
+
+        guard target != nil else {
+            if audio.isRunning {
+                audio.stop()
+                audio.restoreMacOutput()
+            }
+            return
+        }
+        guard !audio.isRunning, Date() >= audioRetryAfter else { return }
+        do {
+            try audio.start()
+            if settings.autoSwitchOutput { audio.routeMacOutputToDevice() }
+            audioError = nil
         } catch {
-            isStreaming = false
-            status = "Hata: \(error.localizedDescription)"
-            await teardown()
+            audioError = error.localizedDescription
+            audioRetryAfter = Date().addingTimeInterval(10) // izin / kurulum bekleniyor olabilir
         }
     }
 
-    private func endSession() {
-        sessionTask?.cancel()
-        sessionTask = nil
-        deviceSize = nil
-        isStreaming = false
-        Task { await teardown() }
-    }
-
-    private func teardown() async {
-        injector.setTarget(nil)
-        encoder.invalidate()
-        await capturer.stop()
-        if virtualDisplay != nil {
-            restorePreviousMain()
-            virtualDisplay = nil // sanal ekran kaybolur, pencereler Mac'e döner
+    /// Ses sürücüsünü yönetici izniyle kurar (uygulamanın içindeki kopyadan).
+    func installAudioDriver() {
+        guard let driver = Bundle.main.url(forResource: "TetikAudio", withExtension: "driver") else {
+            audioError = "Uygulamada sürücü yok. Terminal'de AudioDriver/install.sh çalıştır."
+            return
         }
-    }
-
-    // MARK: - Ana ekran
-
-    private func makeVirtualMain() {
-        guard let virtualDisplay else { return }
-        let currentMain = CGMainDisplayID()
-        if currentMain != virtualDisplay.displayID {
-            previousMainDisplay = currentMain
-        }
-        DisplayArranger.makeMain(virtualDisplay.displayID)
-    }
-
-    private func restorePreviousMain() {
-        guard let virtualDisplay,
-              let previous = previousMainDisplay,
-              CGMainDisplayID() == virtualDisplay.displayID,
-              DisplayArranger.isOnline(previous) else { return }
-        DisplayArranger.makeMain(previous)
-    }
-
-    private func applyMainDisplayPreference() {
-        guard virtualDisplay != nil else { return }
-        if useAsMainDisplay {
-            makeVirtualMain()
+        let source = driver.path.replacingOccurrences(of: "'", with: "'\\''")
+        let command = "mkdir -p /Library/Audio/Plug-Ins/HAL && rm -rf /Library/Audio/Plug-Ins/HAL/TetikAudio.driver && cp -R '\(source)' /Library/Audio/Plug-Ins/HAL/ && chown -R root:wheel /Library/Audio/Plug-Ins/HAL/TetikAudio.driver && killall coreaudiod"
+        let script = "do shell script \"\(command.replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+        var error: NSDictionary?
+        NSAppleScript(source: script)?.executeAndReturnError(&error)
+        if let error {
+            audioError = "Kurulum yapılamadı: \(error[NSAppleScript.errorMessage] as? String ?? "bilinmeyen hata")"
         } else {
-            restorePreviousMain()
+            audioError = nil
+            audioRetryAfter = Date().addingTimeInterval(3) // coreaudiod yeniden başlasın
+        }
+    }
+
+    // MARK: - İzinler
+
+    private func checkPermissions(prompt: Bool) {
+        if !CGPreflightScreenCaptureAccess() {
+            if prompt { CGRequestScreenCaptureAccess() }
+            permissionWarning = "Ekran kaydı izni gerekli. Sistem Ayarları'nda Tetik Display'e izin ver, sonra uygulamayı yeniden aç."
+        } else if !InputInjector.hasPermission(prompt: prompt) {
+            // Dokunmatik / kalem / klavye için fareyi kontrol etme izni.
+            permissionWarning = "Dokunmatik için izin gerekli: Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik → Tetik Display'i aç."
+        } else {
+            permissionWarning = nil
         }
     }
 
@@ -265,22 +353,31 @@ final class StreamController {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            status = "Açılışta başlatma ayarlanamadı: \(error.localizedDescription)"
+            print("Açılışta başlatma ayarlanamadı: \(error.localizedDescription)")
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    // MARK: - İstatistik
+    // MARK: - Saniyelik iş
 
-    private func startStats() {
-        statsTimer?.invalidate()
-        statsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                let stats = self.encoder.takeStats()
-                self.fps = stats.frames
-                self.mbps = Double(stats.bytes) * 8 / 1_000_000
-            }
+    private func tick() {
+        for session in sessions {
+            session.tick()
         }
+        evaluateWiFi()
+        updateAudio()
+        // Kullanıcı izni sonradan verdiyse uyarıyı kaldır (soru tekrar sorulmaz).
+        if permissionWarning != nil { checkPermissions(prompt: false) }
+    }
+}
+
+/// Ses kuyruğundan okunan "şu an sesin gittiği bağlantı".
+nonisolated final class AudioRoute: @unchecked Sendable {
+    private let lock = NSLock()
+    private var link: DeviceLink?
+
+    var current: DeviceLink? {
+        get { lock.withLock { link } }
+        set { lock.withLock { link = newValue } }
     }
 }
