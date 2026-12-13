@@ -12,7 +12,6 @@ import Foundation
 import Observation
 import CoreGraphics
 import AppKit
-import ServiceManagement
 import TetikProtocol
 
 @MainActor
@@ -26,7 +25,13 @@ final class StreamController {
     /// İzin eksikse kullanıcıya gösterilecek uyarı.
     private(set) var permissionWarning: String?
     private(set) var usbError: String?
-    private(set) var launchAtLogin = false
+    /// "Mac açılınca başlat" gerçekte ne durumda (macOS'a sorulur).
+    private(set) var loginItemState: LoginItemState = .off
+    /// Kullanıcının isteği. Varsayılan açık; sadece kullanıcı kapatırsa kapanır.
+    private(set) var launchAtLogin = UserDefaults.standard.object(forKey: "wantsLaunchAtLogin") as? Bool ?? true
+    /// Uygulama Uygulamalar klasörü dışından çalışıyorsa açılışta başlatma güvenilir değil.
+    let isInApplications = LoginItem.isInApplications
+    private(set) var moveError: String?
     /// Ses yakalanamıyorsa nedeni.
     private(set) var audioError: String?
     /// Sesin gittiği cihaz.
@@ -55,7 +60,7 @@ final class StreamController {
     }
 
     private enum Keys {
-        static let didSetupLogin = "didSetupLaunchAtLogin"
+        static let wantsLogin = "wantsLaunchAtLogin"
     }
 
     @ObservationIgnored private let watcher = USBMuxWatcher()
@@ -69,16 +74,11 @@ final class StreamController {
     @ObservationIgnored private var audioRetryAfter = Date.distantPast
 
     init() {
-        let defaults = UserDefaults.standard
-        launchAtLogin = SMAppService.mainApp.status == .enabled
-
         wireUp()
 
-        // İlk çalıştırmada "Mac açılınca başlat"ı otomatik aç.
-        if !defaults.bool(forKey: Keys.didSetupLogin) {
-            defaults.set(true, forKey: Keys.didSetupLogin)
-            setLaunchAtLogin(true)
-        }
+        // Mac açılınca başlat: istenmişse her açılışta kaydı denetle, kopmuşsa yeniden kur
+        // (uygulama taşındıysa, yeni sürüm kurulduysa ya da kayıt silindiyse).
+        syncLoginItem(repair: true)
 
         checkPermissions(prompt: true)
 
@@ -346,21 +346,43 @@ final class StreamController {
     // MARK: - Mac açılınca başlat
 
     func setLaunchAtLogin(_ enabled: Bool) {
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            print("Açılışta başlatma ayarlanamadı: \(error.localizedDescription)")
+        launchAtLogin = enabled
+        UserDefaults.standard.set(enabled, forKey: Keys.wantsLogin)
+        loginItemState = LoginItem.set(enabled)
+    }
+
+    /// - Parameter repair: true ise istenip de kayıtlı olmayan giriş öğesini yeniden kaydeder.
+    private func syncLoginItem(repair: Bool) {
+        let current = LoginItem.state
+        if repair, launchAtLogin, current == .off {
+            loginItemState = LoginItem.set(true)
+        } else if case .failed = loginItemState, current == .off {
+            // Hata mesajı görünür kalsın.
+        } else {
+            loginItemState = current
         }
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func openLoginItemsSettings() {
+        LoginItem.openLoginItemsSettings()
+    }
+
+    func moveToApplications() {
+        do {
+            try LoginItem.moveToApplicationsAndRelaunch()
+        } catch {
+            moveError = "Taşınamadı: \(error.localizedDescription). Finder'da TetikDisplay'i Uygulamalar klasörüne sürükle."
+        }
     }
 
     // MARK: - Saniyelik iş
 
+    @ObservationIgnored private var tickCount = 0
+
     private func tick() {
+        tickCount += 1
+        // Kullanıcı Sistem Ayarları'nda onay verdiyse / kapattıysa paneli güncelle.
+        if tickCount % 5 == 0 { syncLoginItem(repair: false) }
         for session in sessions {
             session.tick()
         }

@@ -138,6 +138,9 @@ struct ContentView: View {
             get: { controller.launchAtLogin },
             set: { controller.setLaunchAtLogin($0) }
         ))
+        if controller.launchAtLogin {
+            loginStatus
+        }
 
         DisclosureGroup("Gelişmiş", isExpanded: $showAdvanced) {
             VStack(alignment: .leading, spacing: 8) {
@@ -157,6 +160,47 @@ struct ContentView: View {
 }
 
 extension ContentView {
+    /// "Mac açılınca başlat" gerçekten çalışacak mı? Çalışmayacaksa nedenini ve çaresini göster.
+    @ViewBuilder
+    var loginStatus: some View {
+        if !controller.isInApplications {
+            HStack(alignment: .top) {
+                Text(controller.moveError ?? "Uygulama Uygulamalar klasöründe değil, Mac açılınca bulunamayabilir.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Uygulamalar'a taşı") { controller.moveToApplications() }
+                    .controlSize(.small)
+            }
+        } else {
+            switch controller.loginItemState {
+            case .enabled:
+                EmptyView()
+            case .requiresApproval:
+                HStack(alignment: .top) {
+                    Text("macOS izin bekliyor: Giriş Öğeleri'nde Tetik Display'i aç.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Aç") { controller.openLoginItemsSettings() }
+                        .controlSize(.small)
+                }
+            case .off:
+                Text("Açılışta başlatma kaydedilemedi, anahtarı kapatıp yeniden aç.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .failed(let message):
+                Text("Açılışta başlatma kurulamadı: \(message)")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     /// Ses sürücüsü kurulu mu, ses nereye gidiyor?
     @ViewBuilder
     var audioStatus: some View {
