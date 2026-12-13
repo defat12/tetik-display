@@ -83,7 +83,7 @@
 2. **Mac:** `TetikDisplay.xcodeproj` aç / open → **Signing & Capabilities → Team** = Apple ID'n / your Apple ID → **▶️ Run**
 3. **iPad:** *Geliştirici Modu / Developer Mode* aç → `TetikDisplayPad/TetikDisplayPad.xcodeproj` → Team seç → iPad'ini seç / pick your iPad → **▶️ Run**
 4. İzinleri ver, iPad'de uygulamayı aç, kabloyu tak 🎉 · Grant permissions, open the app on the iPad, plug in
-5. **Kalıcı kurulum** · Permanent install: *Product → Show Build Folder in Finder → Products/Debug* → `TetikDisplay`'i **Uygulamalar / Applications**'a kopyala
+5. **Kalıcı kurulum** · Permanent install: menü çubuğu simgesi → **Uygulamalar'a taşı** (ya da *Product → Show Build Folder in Finder → Products/Debug* → `TetikDisplay`'i **Uygulamalar / Applications**'a kopyala). Böylece Mac her açıldığında Tetik Display de kendiliğinden açılır · Menu bar icon → *Move to Applications*, so Tetik Display opens every time the Mac starts
 </details>
 
 <details>
