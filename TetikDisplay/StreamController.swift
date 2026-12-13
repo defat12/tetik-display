@@ -313,7 +313,7 @@ final class StreamController {
     /// Ses sürücüsünü yönetici izniyle kurar (uygulamanın içindeki kopyadan).
     func installAudioDriver() {
         guard let driver = Bundle.main.url(forResource: "TetikAudio", withExtension: "driver") else {
-            audioError = "Uygulamada sürücü yok. Terminal'de AudioDriver/install.sh çalıştır."
+            audioError = "Uygulamada sürücü yok. Terminal'de scripts/kur.sh ile yeniden kur ya da AudioDriver/install.sh çalıştır."
             return
         }
         let source = driver.path.replacingOccurrences(of: "'", with: "'\\''")

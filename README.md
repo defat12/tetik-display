@@ -79,6 +79,24 @@
 <details>
 <summary><b>🛠 Kaynaktan derle (Xcode 27.2+) · Build from source</b></summary>
 
+**Tek komut · One command:** Xcode'a Apple ID'ni ekle, iPad'i kabloyla tak, sonra · add your Apple ID in Xcode, plug in the iPad, then:
+
+```bash
+scripts/kur.sh
+```
+
+Mac uygulamasını ses sürücüsüyle birlikte derleyip **Uygulamalar**'a koyar ve açar, iPad/iPhone uygulamasını da cihaza kurup açar · Builds the Mac app (with the audio driver) into Applications and opens it, and installs + opens the app on the cabled iPad/iPhone.
+
+**Ücretsiz Apple hesabı · Free Apple ID:** iPad uygulamasının imzası 7 günde dolar. Kendiliğinden yenilensin diye bir kez · The iPad app's signature runs out after 7 days. To renew it automatically, run once:
+
+```bash
+scripts/otomatik-yenile.sh
+```
+
+Her gün 04:00'te bakar, 5 günden eskiyse yeniden kurar · Checks daily at 04:00 and reinstalls when older than 5 days. Kaldırmak için / remove: `scripts/otomatik-yenile.sh --kaldir`
+
+Ya da Xcode ile elle · Or by hand in Xcode:
+
 1. **Code → Download ZIP**
 2. **Mac:** `TetikDisplay.xcodeproj` aç / open → **Signing & Capabilities → Team** = Apple ID'n / your Apple ID → **▶️ Run**
 3. **iPad:** *Geliştirici Modu / Developer Mode* aç → `TetikDisplayPad/TetikDisplayPad.xcodeproj` → Team seç → iPad'ini seç / pick your iPad → **▶️ Run**
